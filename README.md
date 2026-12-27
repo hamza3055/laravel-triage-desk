@@ -1,8 +1,21 @@
-# Triage Desk
+![Triage Desk — AI support inbox](banner.png)
 
-**A Laravel support inbox that suggests a category and leaves the final call to a person.** Run it locally with Docker. Try the entire workflow before connecting an OpenAI account.
+<p align="center">
+  <a href="https://github.com/hamza3055/laravel-triage-desk/actions/workflows/checks.yml"><img src="https://github.com/hamza3055/laravel-triage-desk/actions/workflows/checks.yml/badge.svg?branch=Main" alt="Triage Desk GitHub Actions status"></a>
+  <img src="https://img.shields.io/badge/Laravel%2013-142c46?style=flat-square&logo=laravel&logoColor=FF6459" alt="Laravel 13">
+  <img src="https://img.shields.io/badge/OpenAI%20API-142c46?style=flat-square&logo=openai&logoColor=64F6CE" alt="OpenAI API">
+  <img src="https://img.shields.io/badge/Redis-142c46?style=flat-square&logo=redis&logoColor=FF6057" alt="Redis">
+  <img src="https://img.shields.io/badge/MySQL-142c46?style=flat-square&logo=mysql&logoColor=8FD5FF" alt="MySQL">
+  <img src="https://img.shields.io/badge/Docker-142c46?style=flat-square&logo=docker&logoColor=55BAFF" alt="Docker">
+</p>
 
-**[Open the interactive demo →](https://hamza3055.github.io/laravel-triage-desk/)** · [Docker setup](#try-a-ticket) · [API examples](#connect-another-client) · [MIT license](LICENSE)
+Route support tickets with Laravel and Redis. Reviewers can accept or change the suggested category, and MySQL keeps both the suggestion and the final decision.
+
+<p align="center">
+  <a href="https://hamza3055.github.io/laravel-triage-desk/"><img src="live-demo.svg" alt="Open the Triage Desk live demo" width="146"></a>
+</p>
+
+<p align="center"><a href="#try-a-ticket">Docker setup</a> &nbsp; · &nbsp; <a href="#switch-to-openai">OpenAI setup</a> &nbsp; · &nbsp; <a href="#how-it-works">Architecture</a> &nbsp; · &nbsp; <a href="#connect-another-client">API</a> &nbsp; · &nbsp; <a href="LICENSE">MIT license</a></p>
 
 [![Animated walkthrough showing how to select a billing example, send it for triage and save the suggested category](walkthrough.gif)](https://hamza3055.github.io/laravel-triage-desk/)
 
