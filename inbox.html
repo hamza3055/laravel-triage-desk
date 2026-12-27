@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triage Desk · Support inbox</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#14233b;font:15px/1.5 system-ui,sans-serif}
+header{background:#102038;color:white}header div,main{max-width:1120px;margin:auto;padding:20px 24px}
+header div,.bar,nav,form.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+b{font-size:20px;letter-spacing:-.7px}b:before{content:'◩';color:#62ead0;margin-right:10px}
+header span{font-size:12px;color:#95f0dc;letter-spacing:1px;text-transform:uppercase}header button,.bar select{margin-left:auto}
+h1,h2,p{margin:0 0 12px}h1{font-size:28px;letter-spacing:-1px}h2{font-size:18px}
+small,.hint,time{font-size:13px;color:#576780}section,article{background:white;border:1px solid #dde4ee;border-radius:14px;padding:22px;margin-bottom:14px}
+#login{max-width:530px;margin:9vh auto}#layout{display:grid;grid-template-columns:320px 1fr;gap:24px;align-items:start}
+[hidden]{display:none!important}input,button,select,textarea{font:inherit;border:1px solid #cad4e1;padding:9px 13px;border-radius:8px;color:inherit;background:white}
+textarea,input{width:100%;margin-bottom:10px}textarea{resize:vertical;min-height:145px}button{cursor:pointer;font-size:14px;font-weight:600;color:#26435e}button:hover{border-color:#008373}button:disabled{opacity:.45;cursor:default}
+.primary{color:white;background:#067667;border-color:#067667}.wide{width:100%;margin:4px 0 14px}
+article p{white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0;font-size:16px}
+.tag{background:#ddf8ef;color:#006655;padding:4px 9px;border-radius:6px;font-size:12px;font-weight:650}
+time{margin-left:auto}#notice{color:#aa421e}nav{margin:10px 0 28px}.bar{margin-bottom:12px}
+@media(max-width:750px){#layout{grid-template-columns:1fr}main{padding:14px}textarea{min-height:85px}article,section{padding:16px}}
+</style>
+<header><div><b>Triage Desk</b><span id="mode"></span><button hidden id="logout">Lock desk</button></div></header>
+<main>
+<p role="alert" id="notice"></p>
+<section id="login"><h1>Open your support inbox</h1>
+<p>Enter the DESK_TOKEN from your local .env file. The token stays in this tab until you reload or lock the desk.</p>
+<form id="unlock"><input required type="password" id="token" aria-label="Desk token" placeholder="Desk token"><button class="primary">Open inbox →</button></form></section>
+<div id="layout" hidden>
+<section><h2>New ticket</h2>
+<p class="hint" id="privacy"></p>
+<form id="create"><textarea required maxlength="1800" id="body" aria-label="Ticket message" placeholder="What happened?"></textarea>
+<button class="primary wide">Send for triage →</button></form>
+<small>Try an example</small><nav id="samples"></nav>
+<small>Suggestions never close tickets. Check the category and save your decision.</small></section>
+<div><div class="bar"><h1>Inbox</h1><select id="filter" aria-label="Filter tickets"><option value="">All tickets</option><option value="queued">Queued</option><option value="review">Needs review</option><option value="manual">Manual review</option><option value="done">Reviewed</option></select><button id="refresh">Refresh</button></div>
+<div id="list"></div><nav><button id="first">Newest</button><button id="more">Older →</button></nav></div>
+</div></main>
+<script>
+const $=id=>document.getElementById(id);
+let token='',before='',next=null,timer,sequence=0;
+function el(tag,text,cls=''){
+  const node=document.createElement(tag);node.textContent=text;node.className=cls;return node;
+}
+async function request(path,method='GET',data){
+  const res=await fetch(path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(data)});
+  if(!res.ok)throw Error(({401:'Check your desk token.',409:'Already reviewed. Refresh your inbox.',422:'Check your input.',429:'Too many requests. Try again in a minute.'})[res.status]||'Service unavailable. Try refreshing.');
+  return res.json();
+}
+async function run(fn){
+  $('notice').textContent='';
+  try{await fn()}catch(err){$('notice').textContent=err.message}
+}
+function ticket(row){
+  const card=el('article',''), top=el('div','','bar');
+  top.append(el('strong','#'+row.id),el('span',({review:'Needs review',manual:'Manual review',queued:'Queued',done:'Reviewed'})[row.state],'tag'),el('time',row.created_at+' UTC'));
+  card.append(top,el('p',row.body),el('p',row.mode+' · '+(row.suggestion?'Suggested '+row.suggestion:'No suggestion yet'),'hint'));
+  if(row.decision){card.append(el('strong','Final category · '+row.decision));return card}
+  const actions=el('form','','row'), select=el('select',''), save=el('button','Save decision','primary');
+  select.setAttribute('aria-label','Category for ticket '+row.id);
+  select.add(new Option('Choose category',''));select.required=true;
+  for(const label of ['billing','account','technical','other'])select.add(new Option(label,label));
+  select.value=row.suggestion||'';
+  actions.append(select,save);
+  actions.onsubmit=e=>{e.preventDefault();run(async()=>{
+    save.disabled=true;
+    try{await request('/tickets/'+row.id,'PATCH',{category:select.value});await load()}finally{save.disabled=false}
+  })};
+  card.append(actions);return card;
+}
+async function load(){
+  const my=++sequence;
+  clearTimeout(timer);
+  const params=new URLSearchParams();
+  if(before)params.set('before',before);
+  if($('filter').value)params.set('state',$('filter').value);
+  const data=await request('/tickets?'+params);
+  if(my!==sequence)return;
+  $('mode').textContent=data.mode==='demo'?'Local demo':'OpenAI enabled';
+  $('privacy').textContent=data.mode==='demo'?'Local rules only. No external API calls.':'Ticket text goes to OpenAI. Remove personal and confidential details first.';
+  $('login').hidden=true;$('layout').hidden=$('logout').hidden=false;
+  next=data.next;$('first').disabled=!before;$('more').disabled=!next;
+  const list=$('list');
+  const choices=new Map([...list.querySelectorAll('select')].filter(s=>s.value).map(s=>[s.getAttribute('aria-label'),s.value]));
+  list.replaceChildren(...data.tickets.map(ticket));
+  for(const s of list.querySelectorAll('select'))if(choices.has(s.getAttribute('aria-label')))s.value=choices.get(s.getAttribute('aria-label'));
+  if(!data.tickets.length)list.append(el('section','No tickets here yet. Try an example or change the filter.'));
+  if(data.tickets.some(t=>t.state==='queued'))timer=setTimeout(()=>run(load),2500);
+}
+$('unlock').onsubmit=e=>{e.preventDefault();token=$('token').value.trim();$('token').value='';run(load)};
+$('logout').onclick=()=>location.reload();
+$('create').onsubmit=e=>{e.preventDefault();const button=e.submitter;run(async()=>{
+  button.disabled=true;
+  try{await request('/tickets','POST',{body:$('body').value});$('body').value='';before='';$('filter').value='';await load()}finally{button.disabled=false}
+})};
+for(const [name,message] of Object.entries({Billing:'I was charged twice for my August plan. Can you refund the duplicate?',Access:'My password reset link expired before I could sign in.',Bug:'The export crashes with error 502 when I select last month.'})){
+  const button=el('button',name);button.onclick=()=>{$('body').value=message;$('body').focus()};$('samples').append(button);
+}
+$('first').onclick=$('filter').onchange=()=>{before='';run(load)};
+$('more').onclick=()=>{before=next;run(load)};
+$('refresh').onclick=()=>run(load);
+</script></html>

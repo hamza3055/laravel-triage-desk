@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="358" viewBox="0 0 1000 358" font-family="system-ui,sans-serif">
+<rect width="1000" height="358" rx="18" fill="#102038"/>
+<g fill="#62ead0"><path d="M48 51h36v36H48z"/><path d="M53 56h26L53 82z" fill="#102038"/>
+<text x="100" y="81" font-size="35" font-weight="700" fill="#fff">Triage Desk</text>
+<text x="945" y="75" font-size="18" text-anchor="end" letter-spacing="2">LARAVEL / REDIS / MYSQL</text></g>
+<rect x="45" y="120" width="910" height="198" rx="14" fill="#fff"/>
+<g fill="#102038"><text x="76" y="165" font-size="18" font-weight="700">#128</text>
+<rect x="147" y="139" width="151" height="36" rx="18" fill="#ddf8ef"/>
+<text x="222" y="163" text-anchor="middle" fill="#076854" font-size="16">Needs review</text>
+<text x="76" y="215" font-size="23">I was charged twice for my August plan. Can you refund the duplicate?</text>
+<text x="76" y="274" font-size="19" fill="#53647b">Suggested category</text>
+<text x="270" y="274" font-size="20" font-weight="700">Billing</text>
+<rect x="726" y="241" width="194" height="50" rx="9" fill="#067667"/>
+<text x="823" y="273" text-anchor="middle" fill="white" font-size="19">Save decision →</text></g></svg>

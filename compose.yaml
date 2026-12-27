@@ -1,0 +1,67 @@
+x-runtime: &runtime
+  APP_KEY: ${APP_KEY:?Run sh start.sh first}
+  LOG_CHANNEL: stderr
+  APP_DEBUG: "false"
+  DB_CONNECTION: mysql
+  DB_HOST: mysql
+  DB_DATABASE: triage
+  DB_USERNAME: desk
+  DB_PASSWORD: ${DB_PASSWORD:?Run sh start.sh first}
+  CACHE_STORE: redis
+  REDIS_CLIENT: predis
+  REDIS_HOST: redis
+  QUEUE_CONNECTION: redis
+  QUEUE_FAILED_DRIVER: "null"
+  TRIAGE_MODE: ${TRIAGE_MODE:-demo}
+  OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: triage
+      MYSQL_USER: desk
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -udesk triage -e 'SELECT 1'"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+  web:
+    image: triagedesk:local
+    build: .
+    environment:
+      <<: *runtime
+      DESK_TOKEN: ${DESK_TOKEN:?Run sh start.sh first}
+    ports: ["127.0.0.1:${DESK_PORT:-8080}:8080"]
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    command: sh -c 'php schema.php && exec php -S 0.0.0.0:8080 index.php'
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/health') === 'ok' ? 0 : 1);"]
+      interval: 4s
+      retries: 12
+  worker:
+    image: triagedesk:local
+    environment:
+      <<: *runtime
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    depends_on:
+      web: {condition: service_healthy}
+    command: php console.php queue:work redis --sleep=1 --tries=2 --timeout=35 --backoff=4
+    restart: on-failure
+
+volumes:
+  mysql-data:
+  redis-data:
