@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triage Desk · Interactive demo</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#14233b;font:15px/1.5 system-ui,sans-serif}
+header{background:#102038;color:white}header div,main{max-width:1120px;margin:auto;padding:20px 24px}
+header div,.bar,nav,form.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+b{font-size:20px;letter-spacing:-.7px}b:before{content:'◩';color:#62ead0;margin-right:10px}
+header span{font-size:12px;color:#95f0dc;letter-spacing:1px;text-transform:uppercase}header button,.bar select{margin-left:auto}
+h1,h2,p{margin:0 0 12px}h1{font-size:28px;letter-spacing:-1px}h2{font-size:18px}
+small,.hint,time{font-size:13px;color:#576780}section,article{background:white;border:1px solid #dde4ee;border-radius:14px;padding:22px;margin-bottom:14px}
+#login{max-width:530px;margin:9vh auto}#layout{display:grid;grid-template-columns:320px 1fr;gap:24px;align-items:start}
+[hidden]{display:none!important}input,button,select,textarea{font:inherit;border:1px solid #cad4e1;padding:9px 13px;border-radius:8px;color:inherit;background:white}
+textarea,input{width:100%;margin-bottom:10px}textarea{resize:vertical;min-height:145px}button{cursor:pointer;font-size:14px;font-weight:600;color:#26435e}button:hover{border-color:#008373}button:disabled{opacity:.45;cursor:default}
+.primary{color:white;background:#067667;border-color:#067667}.wide{width:100%;margin:4px 0 14px}
+article p{white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0;font-size:16px}
+.tag{background:#ddf8ef;color:#006655;padding:4px 9px;border-radius:6px;font-size:12px;font-weight:650}
+time{margin-left:auto}#notice{color:#aa421e}nav{margin:10px 0 28px}.bar{margin-bottom:12px}
+@media(max-width:750px){#layout{grid-template-columns:1fr}main{padding:14px}textarea{min-height:85px}article,section{padding:16px}}
+
+.intro,.stats{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:15px 0 22px}
+.intro h1,.intro p{margin:0}.intro p{color:#51647a}.intro a{font-weight:650;color:#067667}
+.stats{display:grid;grid-template-columns:repeat(3,1fr)}
+.stats div{background:#e2ebf5;border-radius:12px;padding:12px 18px;font-size:14px}
+.stats div:nth-child(2){background:#fff1cf}.stats div:last-child{background:#d7f4ea}
+.stats strong{font-size:23px;margin-right:10px}
+article{overflow-wrap:anywhere}#notice{margin:0}.bar h1{font-size:24px;margin:0}
+#samples{gap:7px}#samples button{padding:7px 12px}
+#list{scroll-margin:20px}button.primary:hover{background:#005e53}
+@media(max-width:750px){.stats{gap:6px}.stats div{padding:9px;font-size:12px}.stats strong{display:block}.intro h1{font-size:24px}header div{padding:12px;gap:8px}header span{font-size:10px}header button{padding:7px}#layout{gap:4px}}
+</style>
+<header><div><b>Triage Desk</b><span id="mode"></span><button hidden id="logout">Reset demo</button></div></header>
+<main>
+<p role="alert" id="notice"></p>
+<div class="intro"><div><h1>From ticket to decision</h1>
+<p>Choose an example, send it for triage, then confirm or change the suggestion.</p></div>
+<a href="https://github.com/hamza3055/laravel-triage-desk#try-a-ticket">Get the Laravel app ↗</a></div>
+<div class="stats" aria-live="polite"></div>
+<div id="layout" hidden>
+<section><h2>New ticket</h2>
+<p class="hint" id="privacy"></p>
+<form id="create"><textarea required maxlength="1800" id="body" aria-label="Ticket message" placeholder="What happened?"></textarea>
+<button class="primary wide">Send for triage →</button></form>
+<small>Try an example</small><nav id="samples"></nav>
+<small>Suggestions never close tickets. Check the category and save your decision.</small></section>
+<div><div class="bar"><h1>Inbox</h1><select id="filter" aria-label="Filter tickets"><option value="">All tickets</option><option value="queued">Queued</option><option value="review">Needs review</option><option value="manual">Manual review</option><option value="done">Reviewed</option></select><button id="refresh">Refresh</button></div>
+<div id="list"></div><nav><button id="first">Newest</button><button id="more">Older →</button></nav></div>
+</div></main>
+<script>
+const $=id=>document.getElementById(id);
+let before='',next=null,timer,sequence=0;
+function el(tag,text,cls=''){
+  const node=document.createElement(tag);node.textContent=text;node.className=cls;return node;
+}
+// Static browser sandbox. All data lives only in this page.
+const now=()=>new Date().toISOString().slice(0,19).replace('T',' ');
+let id=128;
+const rows=[
+  {id:128,body:'My password reset link expired before I could sign in.',suggestion:'account',state:'review'},
+  {id:127,body:'Do you offer a discount for nonprofit teams?',suggestion:null,state:'manual'},
+  {id:126,body:'The export fails on large reports.',suggestion:'technical',decision:'technical',state:'done'}
+].map(row=>({...row,created_at:now(),mode:'Demo'}));
+function classify(body){
+  if(/invoice|payment|refund|charged|billing|receipt/i.test(body))return 'billing';
+  if(/password|login|account|sign in/i.test(body))return 'account';
+  if(/crash|error|timeout|broken|bug/i.test(body))return 'technical';
+  return 'other';
+}
+async function request(path,method='GET',data){
+  if(method==='POST'){
+    const body=data.body.trim();
+    if(!body)throw Error('Enter a message or choose an example.');
+    const row={id:++id,body,state:'queued',mode:'Demo',created_at:now()};
+    rows.unshift(row);
+    setTimeout(()=>{
+      if(row.state!=='queued')return;
+      row.suggestion=classify(body);row.state='review';run(load);
+    },1250);
+    return;
+  }
+  if(method==='PATCH'){
+    const row=rows.find(t=>t.id===Number(path.split('/').pop()));
+    if(!row||row.decision)throw Error('Already reviewed.');
+    row.state='done';row.decision=data.category;return;
+  }
+  const metrics=document.querySelector('.stats');
+  metrics.replaceChildren();
+  for(const [name,count] of [['Total tickets',rows.length],['Awaiting review',rows.filter(t=>['review','manual'].includes(t.state)).length],['Reviewed',rows.filter(t=>t.state==='done').length]]){
+    const box=el('div','');box.append(el('strong',count),name);metrics.append(box);
+  }
+  const filtered=rows.filter(t=>(!before||t.id<before)&&(!$('filter').value||t.state===$('filter').value));
+  return {tickets:filtered.slice(0,20),next:filtered.length>20?filtered[19].id:null};
+}
+async function run(fn){
+  $('notice').textContent='';
+  try{await fn()}catch(err){$('notice').textContent=err.message}
+}
+function ticket(row){
+  const card=el('article',''), top=el('div','','bar');
+  top.append(el('strong','#'+row.id),el('span',({review:'Needs review',manual:'Manual review',queued:'Queued',done:'Reviewed'})[row.state],'tag'),el('time',row.created_at+' UTC'));
+  card.append(top,el('p',row.body),el('p',row.mode+' · '+(row.suggestion?'Suggested '+row.suggestion:row.state==='queued'?'Checking message…':'Choose a category manually'),'hint'));
+  if(row.decision){card.append(el('strong','Final category · '+row.decision));return card}
+  const actions=el('form','','row'), select=el('select',''), save=el('button','Save decision','primary');
+  select.setAttribute('aria-label','Category for ticket '+row.id);
+  select.add(new Option('Choose category',''));select.required=true;
+  for(const label of ['billing','account','technical','other'])select.add(new Option(label,label));
+  select.value=row.suggestion||'';
+  actions.append(select,save);
+  actions.onsubmit=e=>{e.preventDefault();run(async()=>{
+    save.disabled=true;
+    try{await request('/tickets/'+row.id,'PATCH',{category:select.value});await load()}finally{save.disabled=false}
+  })};
+  card.append(actions);return card;
+}
+async function load(){
+  const my=++sequence;
+  clearTimeout(timer);
+  const params=new URLSearchParams();
+  if(before)params.set('before',before);
+  if($('filter').value)params.set('state',$('filter').value);
+  const data=await request('/tickets?'+params);
+  if(my!==sequence)return;
+  $('mode').textContent='Browser demo';
+  $('privacy').textContent='Local rules only. No OpenAI calls. Use sample text. Reload to clear your changes.';
+  $('layout').hidden=$('logout').hidden=false;
+  next=data.next;$('first').disabled=!before;$('more').disabled=!next;
+  const list=$('list');
+  const choices=new Map([...list.querySelectorAll('select')].filter(s=>s.value).map(s=>[s.getAttribute('aria-label'),s.value]));
+  list.replaceChildren(...data.tickets.map(ticket));
+  for(const s of list.querySelectorAll('select'))if(choices.has(s.getAttribute('aria-label')))s.value=choices.get(s.getAttribute('aria-label'));
+  if(!data.tickets.length)list.append(el('section','No tickets here yet. Try an example or change the filter.'));
+  
+}
+$('logout').onclick=()=>location.reload();
+$('create').onsubmit=e=>{e.preventDefault();const button=e.submitter;run(async()=>{
+  button.disabled=true;
+  try{await request('/tickets','POST',{body:$('body').value});$('body').value='';before='';$('filter').value='';await load();$('list').firstElementChild.scrollIntoView({block:'nearest'})}finally{button.disabled=false}
+})};
+for(const [name,message] of Object.entries({Billing:'I was charged twice for my August plan. Can you refund the duplicate?',Access:'My password reset link expired before I could sign in.',Bug:'The export crashes with error 502 when I select last month.'})){
+  const button=el('button',name);button.onclick=()=>{$('body').value=message;$('body').focus()};$('samples').append(button);
+}
+$('first').onclick=$('filter').onchange=()=>{before='';run(load)};
+$('more').onclick=()=>{before=next;run(load)};
+$('refresh').onclick=()=>run(load);
+run(load);
+</script></html>
