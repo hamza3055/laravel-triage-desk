@@ -2,7 +2,11 @@
 
 **A Laravel support inbox that suggests a category and leaves the final call to a person.** Run it locally with Docker. Try the entire workflow before connecting an OpenAI account.
 
-![Example ticket awaiting review with a suggested billing category](preview.svg)
+**[Open the interactive demo →](https://hamza3055.github.io/laravel-triage-desk/)** · [Docker setup](#try-a-ticket) · [API examples](#connect-another-client) · [MIT license](LICENSE)
+
+[![Animated walkthrough showing how to select a billing example, send it for triage and save the suggested category](walkthrough.gif)](https://hamza3055.github.io/laravel-triage-desk/)
+
+The browser demo simulates the queue with local rules. Try **Billing → Send for triage → Save decision**, or override the category first. Ticket text stays in the tab. Reset or reload to restore the sample inbox. No login, installation or API key required.
 
 ## Try a ticket
 
@@ -82,3 +86,7 @@ The first command fakes model responses, including refusals and rate limits. The
 ## Contributing
 
 Try a new ticket type or a failure case. Include a synthetic reproduction and the expected category in issues. Please omit customer text, credentials and logs containing private data.
+
+## License
+
+[MIT](LICENSE) © 2026 Hamza Waheed Khatana
