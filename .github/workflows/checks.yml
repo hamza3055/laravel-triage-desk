@@ -1,0 +1,23 @@
+name: Triage Desk checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Start isolated demo stack
+        run: sh start.sh
+      - name: Validate PHP and fake OpenAI responses
+        run: |
+          docker compose exec -T web sh -c 'for f in *.php; do php -l "$f" || exit 1; done'
+          docker compose exec -T web php check.php
+      - name: Test HTTP, Redis queue and MySQL review history
+        run: python3 smoke.py
+      - name: Stop demo
+        if: always()
+        run: docker compose down
